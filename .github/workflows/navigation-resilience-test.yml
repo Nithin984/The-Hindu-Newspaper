@@ -1,0 +1,28 @@
+name: One-time navigation resilience tests
+on:
+  push:
+    branches: [navigation-resilience-test-2026-12-26]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install browser
+        run: |
+          python3 -m pip install 'playwright>=1.50,<2'
+          python3 -m playwright install --with-deps chromium
+      - name: Test rearrangement and advertisements on local fixture
+        run: python3 tests/test_navigation_resilience.py
+      - name: Verify live navigation without downloading or sending
+        env:
+          AUTHORIZED_DOWNLOAD_AND_DELIVERY: 'false'
+        run: |
+          python3 - <<'PY'
+          from pre_download_check import check
+          result = check()
+          print(result)
+          assert "Download PDF button is visible" in result, result
+          PY
