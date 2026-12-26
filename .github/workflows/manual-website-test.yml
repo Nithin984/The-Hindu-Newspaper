@@ -1,9 +1,6 @@
 name: Manual website and Telegram test
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/manual-website-test.yml'
 permissions:
   contents: read
 concurrency:
@@ -11,7 +8,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   test:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Retry test with existing Telegram secret'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
