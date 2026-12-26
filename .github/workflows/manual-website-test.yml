@@ -1,0 +1,19 @@
+name: Manual website and Telegram test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: manual-telegram-test
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check public listing and deliver status
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 test_website.py
