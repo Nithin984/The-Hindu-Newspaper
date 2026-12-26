@@ -35,7 +35,7 @@ with sync_playwright() as p:
             body = """<main><a href="/test-paper.pdf">PDF Download Now</a></main><div role="dialog" aria-label="Promotion" style="position:fixed;inset:0;background:white"><button onclick="this.parentElement.remove()">No thanks</button></div>"""
         else:
             raise RuntimeError(path)
-        request.fulfill(status=200, content_type="text/html", body="<html><head><title>Fixture</title></head><body>" + body + "</body></html>")
+        request.fulfill(status=200, content_type="text/html; charset=utf-8", body="<html><head><meta charset=utf-8><title>Fixture</title></head><body>" + body + "</body></html>")
     page.route("https://www.indiags.com/**", route)
     class BrowserProxy:
         def new_page(self, **kw): return page
