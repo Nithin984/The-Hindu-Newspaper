@@ -1,0 +1,62 @@
+"""Run the verified browser delivery with persistent daily retry state."""
+import os
+import re
+from daily_bot import load_state, save_state
+from pre_download_check import DELIVER, DELIVERED, check
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
+from test_website import DATE, TOKEN, CHAT_ID, LISTING, SafeError, telegram
+
+def main():
+    if not DELIVER or not TOKEN or not re.fullmatch(r"-\d+", CHAT_ID):
+        raise SafeError("Authorized delivery mode or Telegram secrets are missing.")
+    state = load_state()
+    if state.get("sent"):
+        print("Today's PDF already delivered; skipping this run.")
+        return 0
+
+    def record_delivery():
+        updated = {**state, "sent": True, "last_notice": "sent"}
+        save_state(updated)
+        state.update(updated)
+
+    try:
+        result = check(on_delivered=record_delivery)
+    except SafeError as exc:
+        result = str(exc)
+    except PlaywrightTimeout:
+        result = "Browser navigation timed out."
+    except Exception:
+        result = "Browser navigation or delivery failed."
+
+    if state.get("sent"):
+        print(DELIVERED)
+        return 0
+
+    # Every non-delivery is a failure, even when the site simply lacks today's PDF.
+    print(f"No confirmed delivery: {result}")
+    final_retry = (os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+                   and os.environ.get("SCHEDULE_CRON") == "0 3 * * *")
+    if final_retry:
+        if state.get("last_notice") != "retry_failed":
+            try:
+                telegram("sendMessage", {
+                    "chat_id": CHAT_ID,
+                    "text": f"The Hindu — {DATE.isoformat()} (IST)\nPDF not delivered after the 8:30 AM retry. {result}\n{LISTING}",
+                    "disable_web_page_preview": True,
+                })
+            except SafeError as exc:
+                print(f"Could not send final status: {exc}")
+            else:
+                state["last_notice"] = "retry_failed"
+    else:
+        state["last_notice"] = "attempt_failed"
+        print("The 8:30 AM IST scheduled retry will run if today remains undelivered.")
+    save_state(state)
+    return 1
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except SafeError as exc:
+        print(f"Workflow stopped: {exc}")
+        raise SystemExit(1)

@@ -1,8 +1,9 @@
-name: Daily newspaper availability and authorized PDF
+name: Daily newspaper PDF to Telegram
 on:
   workflow_dispatch:
   schedule:
-    - cron: '7,37 * * * *'
+    - cron: '30 2 * * *' # 08:00 IST
+    - cron: '0 3 * * *'  # 08:30 IST retry
 permissions:
   contents: write
 concurrency:
@@ -10,26 +11,52 @@ concurrency:
   cancel-in-progress: false
 jobs:
   delivery:
-    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_DAILY_AUTOMATION == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Check listing and deliver
+        with:
+          ref: main
+      - name: Check today's delivery state
+        id: state
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+          path = Path("delivery-state.json")
+          state = json.loads(path.read_text()) if path.exists() else {}
+          today = datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
+          sent = state.get("date") == today and state.get("sent") is True
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"needed={str(not sent).lower()}\n")
+          print("Already delivered today; skipping." if sent else "Today's delivery is still needed.")
+          PY
+      - name: Install browser automation
+        if: steps.state.outputs.needed == 'true'
+        run: |
+          python3 -m pip install 'playwright>=1.50,<2'
+          python3 -m playwright install --with-deps chromium
+      - name: Download today's PDF and send to Telegram
+        if: steps.state.outputs.needed == 'true'
         env:
+          AUTHORIZED_DOWNLOAD_AND_DELIVERY: 'true'
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TELEGRAM_BOT_TOCKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          AUTHORIZED_PDF_URL_TEMPLATE: ${{ secrets.AUTHORIZED_PDF_URL_TEMPLATE }}
-        run: python3 daily_bot.py
-      - name: Persist delivery status
-        if: always()
+          SCHEDULE_CRON: ${{ github.event.schedule }}
+        run: python3 scheduled_delivery.py
+      - name: Persist today's delivery state
+        if: always() && steps.state.outputs.needed == 'true'
         run: |
-          if [ -f delivery-state.json ]; then
-            git add delivery-state.json
-            if ! git diff --cached --quiet; then
-              git config user.name 'github-actions[bot]'
-              git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-              git commit -m 'Record daily delivery status'
-              git push
-            fi
+          git add delivery-state.json
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Record daily delivery status'
+            for attempt in 1 2 3; do
+              if git push origin HEAD:main; then exit 0; fi
+              if [ "$attempt" = 3 ]; then exit 1; fi
+              git pull --rebase origin main
+            done
           fi

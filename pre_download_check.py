@@ -61,7 +61,7 @@ def advance(page, control, expected):
         break
     raise SafeError("Expected next page did not open; stopped.")
 
-def click_and_deliver(page, ready):
+def click_and_deliver(page, ready, on_delivered=None):
     """Click the public download control and accept only a completed PDF download."""
     verify_page(page)
     ready.scroll_into_view_if_needed(timeout=8000)
@@ -85,6 +85,8 @@ def click_and_deliver(page, ready):
         if len(data) > MAX_PDF or not data.startswith(b"%PDF-") or b"%%EOF" not in data[-4096:]:
             raise SafeError("Downloaded file is not a complete PDF within the configured limit.")
         send_pdf(data)
+        if on_delivered is not None:
+            on_delivered()
     finally:
         try:
             download.delete()
@@ -92,7 +94,7 @@ def click_and_deliver(page, ready):
             pass
     return DELIVERED
 
-def check():
+def check(on_delivered=None):
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         try:
@@ -123,7 +125,7 @@ def check():
                 ready = page.get_by_role("link", name=re.compile("Download PDF", re.I))
                 if ready.count() == 1 and ready.is_visible():
                     if DELIVER:
-                        return click_and_deliver(page, ready)
+                        return click_and_deliver(page, ready, on_delivered)
                     return "Download PDF button is visible after the countdown. Delivery authorization was not selected; no file was retrieved."
                 page.wait_for_timeout(1000)
             raise SafeError("Download PDF button did not become visible before timeout.")
