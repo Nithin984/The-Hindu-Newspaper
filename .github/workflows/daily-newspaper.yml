@@ -1,9 +1,6 @@
 name: Daily newspaper availability and authorized PDF
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/daily-newspaper.yml'
   schedule:
     - cron: '7,37 * * * *'
 permissions:
@@ -13,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   delivery:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.head_commit.message == 'Test daily workflow with configured group') || (github.event_name == 'schedule' && vars.ENABLE_DAILY_AUTOMATION == 'true')
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_DAILY_AUTOMATION == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
