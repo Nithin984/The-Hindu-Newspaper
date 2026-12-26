@@ -1,0 +1,35 @@
+name: Daily newspaper availability and authorized PDF
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,37 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: daily-newspaper-delivery
+  cancel-in-progress: false
+jobs:
+  delivery:
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_DAILY_AUTOMATION == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check listing and deliver
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TELEGRAM_BOT_TOCKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          AUTHORIZED_PDF_URL_TEMPLATE: ${{ secrets.AUTHORIZED_PDF_URL_TEMPLATE }}
+        run: python3 daily_bot.py
+      - name: Persist delivery status
+        if: always()
+        run: |
+          if [ -f delivery-state.json ]; then
+            git add delivery-state.json
+            if ! git diff --cached --quiet; then
+              git config user.name 'github-actions[bot]'
+              git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+              git commit -m 'Record daily delivery status'
+              git push
+            fi
+          fi
