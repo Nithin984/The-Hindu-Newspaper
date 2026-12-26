@@ -1,0 +1,27 @@
+name: IndiaGS navigation readiness check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/navigation-readiness.yml'
+permissions:
+  contents: read
+concurrency:
+  group: navigation-readiness
+  cancel-in-progress: false
+jobs:
+  readiness:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Run navigation readiness check once'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install browser automation
+        run: |
+          python3 -m pip install 'playwright>=1.50,<2'
+          python3 -m playwright install --with-deps chromium
+      - name: Navigate up to PDF button only
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TELEGRAM_BOT_TOCKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 pre_download_check.py
