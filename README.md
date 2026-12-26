@@ -26,3 +26,7 @@ To activate:
 - Create an Actions repository **variable** `ENABLE_DAILY_AUTOMATION` with value `true` to enable scheduled checks. Manual runs remain possible without this variable.
 
 The only persistent delivery state committed to this public repository is today's date, sent flag, and non-sensitive status code. No PDF contents or chat credentials are committed. The source and PDF delivery path have not been live-tested.
+
+## Manual browser download and delivery test
+
+Open **Actions → IndiaGS navigation and PDF delivery test → Run workflow**. The default unchecked option tests navigation and stops at the final Download PDF button. If you have permission to download and share the newspaper with the configured Telegram group, select `authorized_download_and_delivery` to click the visible button, wait for an actual browser download, validate that the file is a complete PDF under the configured size limit, and upload it using the existing Telegram bot. The downloaded file is deleted from the runner and never committed to the repo. Site verification or unexpected navigation is not bypassed. If the button opens a viewer or a separate page instead of a browser download, the test reports that no download was detected; no hidden direct links are used. This manual test does not activate or change the existing scheduled authorized-source workflow. Repeated successful manual tests can deliver duplicate files. Live site behavior and Telegram file delivery still require testing.

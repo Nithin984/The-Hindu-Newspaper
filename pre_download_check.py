@@ -1,4 +1,6 @@
-"""Follow visible public UI to the download-ready stage, without retrieving the file."""
+"""Follow the visible UI and optionally deliver an authorized downloaded PDF."""
+import os
+from pathlib import Path
 import re
 import time
 import urllib.parse
@@ -6,9 +8,12 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 from test_website import SafeError, LISTING, TOKEN, CHAT_ID, telegram
+from daily_bot import MAX_PDF, send_pdf
 
 DATE = datetime.now(ZoneInfo("Asia/Kolkata")).date()
 HOME = "https://www.indiags.com/"
+DELIVER = os.environ.get("AUTHORIZED_DOWNLOAD_AND_DELIVERY", "").lower() == "true"
+DELIVERED = "Telegram confirmed PDF delivery."
 
 def verify_page(page):
     url = urllib.parse.urlsplit(page.url)
@@ -56,11 +61,42 @@ def advance(page, control, expected):
         break
     raise SafeError("Expected next page did not open; stopped.")
 
+def click_and_deliver(page, ready):
+    """Click the public download control and accept only a completed PDF download."""
+    verify_page(page)
+    ready.scroll_into_view_if_needed(timeout=8000)
+    clicked = False
+    try:
+        with page.expect_download(timeout=45000) as pending:
+            ready.click(timeout=10000)
+            clicked = True
+        download = pending.value
+    except PlaywrightTimeout:
+        detail = "The Download PDF button was clicked, but no browser file download was detected." if clicked else "The Download PDF button could not be clicked."
+        raise SafeError(detail + " No file was sent.") from None
+    try:
+        if download.failure():
+            raise SafeError("The browser reported a download failure. No file was sent.")
+        path = Path(download.path())
+        if path.stat().st_size > MAX_PDF:
+            raise SafeError("Downloaded PDF exceeds the configured Telegram file size limit.")
+        with path.open("rb") as pdf:
+            data = pdf.read(MAX_PDF + 1)
+        if len(data) > MAX_PDF or not data.startswith(b"%PDF-") or b"%%EOF" not in data[-4096:]:
+            raise SafeError("Downloaded file is not a complete PDF within the configured limit.")
+        send_pdf(data)
+    finally:
+        try:
+            download.delete()
+        except Exception:
+            pass
+    return DELIVERED
+
 def check():
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         try:
-            page = browser.new_page()
+            page = browser.new_page(accept_downloads=DELIVER)
             page.goto(HOME, wait_until="domcontentloaded", timeout=30000)
             verify_page(page)
             close_interstitial(page)
@@ -86,7 +122,9 @@ def check():
                 close_interstitial(page)
                 ready = page.get_by_role("link", name=re.compile("Download PDF", re.I))
                 if ready.count() == 1 and ready.is_visible():
-                    return "Download PDF button is visible after the countdown. Navigation succeeded; file retrieval was not attempted."
+                    if DELIVER:
+                        return click_and_deliver(page, ready)
+                    return "Download PDF button is visible after the countdown. Delivery authorization was not selected; no file was retrieved."
                 page.wait_for_timeout(1000)
             raise SafeError("Download PDF button did not become visible before timeout.")
         finally:
@@ -101,8 +139,11 @@ def main():
         result = f"Browser check stopped: {exc if isinstance(exc, SafeError) else 'Page timed out.'}"
     except Exception:
         result = "Browser check stopped because navigation failed."
-    telegram("sendMessage", {"chat_id": CHAT_ID, "text": f"IndiaGS navigation test — {DATE.isoformat()} (IST)\n{result}\n{LISTING}", "disable_web_page_preview": True})
     print(result)
+    if result != DELIVERED:
+        telegram("sendMessage", {"chat_id": CHAT_ID, "text": f"IndiaGS navigation test — {DATE.isoformat()} (IST)\n{result}\n{LISTING}", "disable_web_page_preview": True})
+        if DELIVER:
+            raise SystemExit(1)
 
 if __name__ == "__main__":
     main()

@@ -1,6 +1,12 @@
-name: IndiaGS navigation readiness check
+name: IndiaGS navigation and PDF delivery test
 on:
   workflow_dispatch:
+    inputs:
+      authorized_download_and_delivery:
+        description: "I have permission to download this PDF and share it with the Telegram group"
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -9,15 +15,16 @@ concurrency:
 jobs:
   readiness:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Install browser automation
         run: |
           python3 -m pip install 'playwright>=1.50,<2'
           python3 -m playwright install --with-deps chromium
-      - name: Navigate up to PDF button only
+      - name: Navigate and optionally deliver PDF
         env:
+          AUTHORIZED_DOWNLOAD_AND_DELIVERY: ${{ inputs.authorized_download_and_delivery }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.TELEGRAM_BOT_TOCKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python3 pre_download_check.py
