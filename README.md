@@ -14,3 +14,15 @@ This first stage is a **manual test only**. It checks the real public IndiaGS ne
 The program uses Asia/Kolkata dates, recognizes an old edition as not yet available, and reports site or delivery errors. It makes one public listing request per run and does not attempt to defeat site controls. If Telegram is unavailable or the bot cannot post in the group, the failure appears only in the GitHub Actions log.
 
 Actual newspaper retrieval and group redistribution must be authorized and separately verified before file delivery can be enabled. No tokens, chat IDs or newspaper files are stored in this public repository.
+
+## Daily workflow (prepared, not activated)
+
+The **Daily newspaper availability and authorized PDF** workflow is configured to check every 30 minutes, starting after 6 AM IST. It only accepts today's listing, reports changed failure reasons to the group without repeating identical notices all day, and records confirmed PDF delivery to avoid duplicates. GitHub schedules can be delayed and public repository schedules may be disabled after 60 days of inactivity. A failed state commit after successful delivery could cause a duplicate on retry.
+
+To activate:
+
+- Create an Actions secret `TELEGRAM_CHAT_ID` containing the group ID from the manual test message. The existing token secret works with either spelling, `TELEGRAM_BOT_TOKEN` or `TELEGRAM_BOT_TOCKEN`.
+- If you have permission to redistribute the file, configure `AUTHORIZED_PDF_URL_TEMPLATE` as a direct HTTPS PDF source from an independently authorized provider, with `{date}` replaced by the edition date in ISO format. The provider must reliably supply the correct dated edition. IndiaGS's blocked download path and redirects are not used. Without this configured, the daily workflow can only send availability and failure/status messages.
+- Create an Actions repository **variable** `ENABLE_DAILY_AUTOMATION` with value `true` to enable scheduled checks. Manual runs remain possible without this variable.
+
+The only persistent delivery state committed to this public repository is today's date, sent flag, and non-sensitive status code. No PDF contents or chat credentials are committed. The source and PDF delivery path have not been live-tested.
