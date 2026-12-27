@@ -1,10 +1,7 @@
-name: Daily newspaper PDF to Telegram
+name: One-time catch-up delivery
 on:
-  workflow_dispatch:
-  schedule:
-    - cron: '0 2 * * *'  # 07:30 IST primary
-    - cron: '30 2 * * *' # 08:00 IST retry
-    - cron: '0 3 * * *'  # 08:30 IST final retry
+  push:
+    branches: [manual-catch-up-2026-12-27]
 permissions:
   contents: write
 concurrency:
