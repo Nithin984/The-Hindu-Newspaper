@@ -28,11 +28,11 @@ with sync_playwright() as p:
         elif path == "/epaper-pdf-download":
             body = f"""<article><h3>Other Newspaper</h3><p>{date}</p><button>Read Now</button></article><article><h3>The Hindu</h3><span>{date}</span><div><button onclick="location.href='/epaper/books/hindu'">Read Newspaper</button></div></article><div style="position:fixed;inset:0;background:white"><button onclick="this.parentElement.remove()">Dismiss advertisement</button></div>"""
         elif path == "/epaper/books/hindu":
-            body = """<main><div><button onclick="location.href='/epaper/newsletter/hindu'">Download the Newspaper</button></div></main>"""
+            body = """<main><div><button onclick="location.href='/epaper/newsletter/hindu'">⬇ Download the Newspaper (Today)</button></div></main>"""
         elif path == "/epaper/newsletter/hindu":
-            body = """<main><button onclick="location.href='/current-affairs-daily-quiz-english/test'">Unlock with Quiz</button></main>"""
+            body = """<main><button onclick="location.href='/current-affairs-daily-quiz-english/test'">Unlock with Quiz — Continue</button></main>"""
         elif path == "/current-affairs-daily-quiz-english/test":
-            body = """<main><a href="/test-paper.pdf">PDF Download Now</a></main><div role="dialog" aria-label="Promotion" style="position:fixed;inset:0;background:white"><button onclick="this.parentElement.remove()">No thanks</button></div>"""
+            body = """<main><a href="/test-paper.pdf">PDF Download Now ↓</a></main><div role="dialog" aria-label="Promotion" style="position:fixed;inset:0;background:white"><button onclick="this.parentElement.remove()">No thanks</button></div>"""
         else:
             raise RuntimeError(path)
         request.fulfill(status=200, content_type="text/html; charset=utf-8", body="<html><head><meta charset=utf-8><title>Fixture</title></head><body>" + body + "</body></html>")

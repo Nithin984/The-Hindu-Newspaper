@@ -19,9 +19,9 @@ DELIVERED = "Telegram confirmed PDF delivery."
 LABELS = {
     "listing": re.compile(r"^\s*(?:e\s*paper\s+pdf\s+download|e\s*paper\s+downloads?|download\s+e\s*paper)\s*$", re.I),
     "read": re.compile(r"^\s*(?:read\s+now|read\s+newspaper|view\s+edition)\s*$", re.I),
-    "newspaper": re.compile(r"^\s*(?:download\s+(?:the\s+)?newspaper|newspaper\s+download)(?:\s+pdf)?\s*$", re.I),
-    "quiz": re.compile(r"^\s*(?:unlock\s+(?:via|with|through)\s+(?:the\s+)?quiz|unlock\s+by\s+(?:taking\s+)?(?:the\s+)?quiz)\s*$", re.I),
-    "pdf": re.compile(r"^\s*(?:download\s+(?:the\s+)?pdf|pdf\s+download)(?:\s+now)?\s*$", re.I),
+    "newspaper": re.compile(r"\b(?:download\s+(?:the\s+)?newspaper|newspaper\s+download)\b", re.I),
+    "quiz": re.compile(r"\b(?:unlock\s+(?:via|with|through)\s+(?:the\s+)?quiz|unlock\s+by\s+(?:taking\s+)?(?:the\s+)?quiz)\b", re.I),
+    "pdf": re.compile(r"\b(?:download\s+(?:the\s+)?pdf|pdf\s+download)\b", re.I),
 }
 AD_CLOSE = re.compile(r"^\s*(?:(?:close|dismiss|skip)\s+(?:(?:this|the)\s+)?(?:ad|advertisement)|(?:ad|advertisement)\s+close)\s*$", re.I)
 OVERLAY_CLOSE = re.compile(r"^\s*(?:close|dismiss|not\s+now|no\s+thanks|×|✕|✖|x)\s*$", re.I)
