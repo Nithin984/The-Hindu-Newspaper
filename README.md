@@ -1,13 +1,13 @@
 # The Hindu newspaper → Telegram
 
-**Project documentation:** [Technical and Operations Manual (v1.0)](docs/AUTOMATION.md) — architecture, schedule, configuration, recovery, test evidence and limitations.
+**Project documentation:** [Technical and Operations Manual (v1.1)](docs/AUTOMATION.md) — architecture, schedule, configuration, recovery, test evidence and limitations.
 
-The daily GitHub Actions workflow runs every day at 8:00 AM India Standard Time (02:30 UTC) and checks again at 8:30 AM IST (03:00 UTC) only if today's delivery has not been confirmed. It uses the same visible browser navigation and Telegram upload flow that was successfully tested on 2026-12-26.
+The daily GitHub Actions workflow is scheduled at 7:30 AM India Standard Time (02:00 UTC), then 8:00 AM IST (02:30 UTC) and 8:30 AM IST (03:00 UTC) for conditional retries. It uses the same visible browser navigation and Telegram upload flow that was successfully tested on 2026-12-26.
 
 ## Daily automation
 
-- At 8:00 AM IST, open the IndiaGS listing, verify today's edition, follow the visible newspaper links and countdown, click Download PDF, validate the downloaded file, and send it to the configured Telegram group.
-- At 8:30 AM IST, check the saved delivery date and result. If the 8:00 run succeeded, skip without downloading or sending. If it failed for any reason (including today's edition missing, a download failure, invalid PDF, bot error, or workflow failure), attempt delivery again.
+- At 7:30 AM IST, open the IndiaGS listing, verify today's edition, follow the visible newspaper links and countdown, click Download PDF, validate the downloaded file, and send it to the configured Telegram group.
+- At 8:00 AM and 8:30 AM IST, check the saved delivery date and result. If any earlier run succeeded, skip browser installation, downloading and Telegram sending. If delivery is still unconfirmed for any reason (including today's edition missing, a download failure, invalid PDF, bot error, or workflow failure), attempt delivery again. GitHub creates the scheduled runs independently; a skipped run performs only the checkout and state check.
 - If the final retry cannot deliver, it attempts to send a short failure status to Telegram. There are no further automatic attempts that day.
 - GitHub Actions schedules can be delayed. The workflow is serialized, and the state is persisted on the main branch. A network interruption after Telegram accepts a file, or a failure to commit delivery state after acceptance, can still cause a duplicate on retry.
 - Only the date, sent flag, and non-sensitive status are stored in the repository. The PDF is temporary and is not committed. The browser stops on site verification errors rather than bypassing them.

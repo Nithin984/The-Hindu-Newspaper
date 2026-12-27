@@ -34,8 +34,8 @@ def main():
 
     # Every non-delivery is a failure, even when the site simply lacks today's PDF.
     print(f"No confirmed delivery: {result}")
-    final_retry = (os.environ.get("GITHUB_EVENT_NAME") == "schedule"
-                   and os.environ.get("SCHEDULE_CRON") == "0 3 * * *")
+    schedule = os.environ.get("SCHEDULE_CRON", "") if os.environ.get("GITHUB_EVENT_NAME") == "schedule" else ""
+    final_retry = schedule == "0 3 * * *"
     if final_retry:
         if state.get("last_notice") != "retry_failed":
             try:
@@ -50,7 +50,12 @@ def main():
                 state["last_notice"] = "retry_failed"
     else:
         state["last_notice"] = "attempt_failed"
-        print("The 8:30 AM IST scheduled retry will run if today remains undelivered.")
+        if schedule == "0 2 * * *":
+            print("Next scheduled retry: 8:00 AM IST if delivery remains unconfirmed.")
+        elif schedule == "30 2 * * *":
+            print("Next scheduled retry: 8:30 AM IST if delivery remains unconfirmed.")
+        else:
+            print("Manual delivery failed; check the next scheduled attempt or retry manually.")
     save_state(state)
     return 1
 
