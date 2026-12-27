@@ -1,0 +1,20 @@
+name: Download resilience regression
+on:
+  push:
+    branches: [download-resilience-test-2026-12-27]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install browser
+        run: |
+          python3 -m pip install 'playwright>=1.50,<2'
+          python3 -m playwright install --with-deps chromium
+      - name: Verify existing navigation behavior
+        run: python3 tests/test_navigation_resilience.py
+      - name: Verify download retry and popup handling without sending
+        run: python3 tests/test_download_resilience.py

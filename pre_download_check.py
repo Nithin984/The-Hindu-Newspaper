@@ -14,6 +14,8 @@ DATE = datetime.now(ZoneInfo("Asia/Kolkata")).date()
 HOME = "https://www.indiags.com/"
 DELIVER = os.environ.get("AUTHORIZED_DOWNLOAD_AND_DELIVERY", "").lower() == "true"
 DELIVERED = "Telegram confirmed PDF delivery."
+DOWNLOAD_WAIT_SECONDS = 60
+DOWNLOAD_ATTEMPTS = 2
 
 # Match semantic labels, not fixed positions, classes, or button order.
 LABELS = {
@@ -171,29 +173,62 @@ def edition_control(page):
     return candidates[0] if len(candidates) == 1 else None
 
 def click_and_deliver(page, ready, on_delivered=None):
-    """Click the public download control and accept only a completed PDF download."""
-    download = None
-    for _ in range(3):
-        verify_page(page)
-        dismiss_overlays(page)
-        ready = wait_for_control(page, lambda: one_control(page, LABELS["pdf"]), timeout=8)
-        if ready is None:
-            raise SafeError("The Download PDF button was missing or ambiguous. No file was sent.")
-        clicked = False
-        try:
-            ready.scroll_into_view_if_needed(timeout=8000)
-            with page.expect_download(timeout=45000) as pending:
-                ready.click(timeout=10000)
-                clicked = True
-            download = pending.value
-            break
-        except PlaywrightTimeout:
-            if clicked:
-                raise SafeError("The Download PDF button was clicked, but no browser file download was detected. No file was sent.") from None
-            dismiss_overlays(page)
-    if download is None:
-        raise SafeError("The Download PDF button could not be clicked. No file was sent.")
+    """Observe the visible download action across its browser tabs and retry safely."""
+    context = page.context
+    source_url = page.url
+    downloads = []
+    watched = []
+
+    def on_download(download):
+        downloads.append(download)
+        print("Browser reported a file download.")
+
+    def watch(tab):
+        watched.append(tab)
+        tab.on("download", on_download)
+
+    # Register before the click. A normal download may originate in a new tab.
+    watch(page)
+    context.on("page", watch)
     try:
+        for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+            if downloads:
+                break
+            if page.is_closed() or page.url != source_url:
+                raise SafeError("The download page changed without producing a file. No file was sent.")
+            verify_page(page)
+            dismiss_overlays(page)
+            ready = wait_for_control(page, lambda: one_control(page, LABELS["pdf"]), timeout=8)
+            if downloads:
+                break
+            if ready is None:
+                raise SafeError("The Download PDF button was missing or ambiguous. No file was sent.")
+            try:
+                ready.scroll_into_view_if_needed(timeout=8000)
+                print(f"Clicking the visible Download PDF control (attempt {attempt}/{DOWNLOAD_ATTEMPTS}).")
+                ready.click(timeout=10000)
+            except PlaywrightTimeout:
+                # The click might already have initiated a download; wait for the event.
+                print("The click timed out; checking whether a browser download started.")
+            deadline = time.monotonic() + DOWNLOAD_WAIT_SECONDS
+            while not downloads and time.monotonic() < deadline:
+                open_tabs = [tab for tab in context.pages if not tab.is_closed()]
+                if not open_tabs:
+                    raise SafeError("The browser closed before a file download was detected.")
+                try:
+                    (page if not page.is_closed() else open_tabs[0]).wait_for_timeout(250)
+                except PlaywrightError:
+                    # A popup may close or a navigation may move the active tab.
+                    continue
+            if downloads:
+                break
+            if attempt < DOWNLOAD_ATTEMPTS:
+                print("No download event detected; rechecking the original visible control and recognized overlays before retrying.")
+        if not downloads:
+            raise SafeError("The visible Download PDF control did not produce a browser file download after the bounded retry. No file was sent.")
+        if len(downloads) != 1:
+            raise SafeError("Multiple file downloads were detected; delivery is ambiguous. No file was sent.")
+        download = downloads[0]
         if download.failure():
             raise SafeError("The browser reported a download failure. No file was sent.")
         path = Path(download.path())
@@ -203,30 +238,43 @@ def click_and_deliver(page, ready, on_delivered=None):
             data = pdf.read(MAX_PDF + 1)
         if len(data) > MAX_PDF or not data.startswith(b"%PDF-") or b"%%EOF" not in data[-4096:]:
             raise SafeError("Downloaded file is not a complete PDF within the configured limit.")
+        print("Completed PDF passed file validation; uploading to Telegram.")
         send_pdf(data)
         if on_delivered is not None:
             on_delivered()
+        return DELIVERED
     finally:
-        try:
-            download.delete()
-        except Exception:
-            pass
-    return DELIVERED
+        context.remove_listener("page", watch)
+        for tab in watched:
+            try:
+                tab.remove_listener("download", on_download)
+            except PlaywrightError:
+                pass
+        for download in downloads:
+            try:
+                download.delete()
+            except Exception:
+                pass
 
 def check(on_delivered=None):
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         try:
             page = browser.new_page(accept_downloads=DELIVER)
+            print("Opening the source website.")
             page.goto(HOME, wait_until="domcontentloaded", timeout=30000)
             verify_page(page)
             dismiss_overlays(page)
             advance(page, lambda: one_control(page, LABELS["listing"]), lambda path: path == "/epaper-pdf-download", "ePaper PDF Download")
+            print("Newspaper listing opened; checking today’s edition.")
             if wait_for_control(page, lambda: edition_control(page), timeout=15) is None:
                 return "Today's The Hindu edition was missing, dated differently, or ambiguous. No download attempted."
             advance(page, lambda: edition_control(page), lambda path: path.startswith("/epaper/books/"), "Read Now")
+            print("Today’s edition opened; locating Download Newspaper.")
             advance(page, lambda: one_control(page, LABELS["newspaper"]), lambda path: path.startswith("/epaper/newsletter/"), "Download Newspaper")
+            print("Newspaper download page opened; locating the normal quiz link.")
             advance(page, lambda: one_control(page, LABELS["quiz"]), lambda path: path.startswith("/current-affairs-daily-quiz-english/"), "Unlock via Quiz")
+            print("Quiz page opened; waiting for the visible Download PDF control.")
             ready = wait_for_control(page, lambda: one_control(page, LABELS["pdf"]), timeout=65)
             if ready is not None:
                 if DELIVER:
