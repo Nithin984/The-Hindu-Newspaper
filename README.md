@@ -1,5 +1,7 @@
 # The Hindu newspaper → Telegram
 
+**Project documentation:** [Technical and Operations Manual (v1.0)](docs/AUTOMATION.md) — architecture, schedule, configuration, recovery, test evidence and limitations.
+
 The daily GitHub Actions workflow runs every day at 8:00 AM India Standard Time (02:30 UTC) and checks again at 8:30 AM IST (03:00 UTC) only if today's delivery has not been confirmed. It uses the same visible browser navigation and Telegram upload flow that was successfully tested on 2026-12-26.
 
 ## Daily automation
