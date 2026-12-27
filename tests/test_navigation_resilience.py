@@ -55,6 +55,12 @@ with sync_playwright() as p:
     assert app.one_control(page, app.LABELS["pdf"]) is None
     page.set_content('<header>' + date + '</header><article><h3>The Hindu</h3><span>25 Dec 2020</span><a href="/epaper/books/old">Read Now</a></article>')
     assert app.edition_control(page) is None
+    page.set_content('<header>' + date + '</header><article><h3>The Hindu</h3><a href="/epaper/books/old">Read Now</a></article>')
+    assert app.edition_control(page) is None
+    page.set_content('<article><h3>The Hindu</h3><span>25 Dec 2020</span><span>' + date + '</span><a href="/epaper/books/old">Read Now</a></article>')
+    assert app.edition_control(page) is None
+    page.set_content('<article><h3>The Hindu</h3><span>' + date + '</span><a href="/epaper/books/today">Read Now</a></article>')
+    assert app.edition_control(page) is not None
     page.set_content('<h1>Verify you are human</h1>')
     try:
         app.verify_page(page)

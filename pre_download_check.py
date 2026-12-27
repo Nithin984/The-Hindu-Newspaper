@@ -135,10 +135,12 @@ def edition_control(page):
     month = re.escape(DATE.strftime("%b"))
     month_full = re.escape(DATE.strftime("%B"))
     date_pattern = re.compile(
-        rf"\b(?:0?{DATE.day}\s+(?:{month}|{month_full})\s+{DATE.year}"
-        rf"|0?{DATE.day}[/.-]0?{DATE.month}[/.-]{DATE.year}|{DATE.isoformat()})\b", re.I
+        rf"(?:0?{DATE.day}\s+(?:{month}|{month_full})\s+{DATE.year}"
+        rf"|0?{DATE.day}[/.-]0?{DATE.month}[/.-]{DATE.year}|{DATE.isoformat()})", re.I
     )
-    any_date = re.compile(r"\b(?:\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2})\b")
+    # Adjacent inline HTML elements can concatenate "2026Read Now".
+    # Match whole numeric dates without requiring whitespace after the year.
+    any_date = re.compile(r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})(?!\d)")
     candidates = []
     for title in page.get_by_text(title_pattern).all():
         if not title.is_visible():
@@ -147,6 +149,9 @@ def edition_control(page):
         for _ in range(7):
             card = card.locator("xpath=..")
             try:
+                tag = card.evaluate("(node) => node.tagName.toLowerCase()", timeout=1500)
+                if tag in ("html", "body", "main", "header", "footer", "nav"):
+                    break  # A page-level date does not identify a newspaper edition.
                 controls = visible_controls(card, LABELS["read"])
                 if len(controls) > 1:
                     break
@@ -154,11 +159,13 @@ def edition_control(page):
                     card_text = card.inner_text(timeout=1500)
                     if len(card_text) > 800:
                         break
-                    if date_pattern.search(card_text):
-                        candidates.append(controls[0])
+                    dates = any_date.findall(card_text)
+                    if dates:
+                        if all(date_pattern.fullmatch(date) for date in dates):
+                            candidates.append(controls[0])
+                        break  # Reject stale/mixed dates; never borrow a different date.
+                    if tag in ("article", "li", "tr") or card.get_attribute("role") == "article":
                         break
-                    if any_date.search(card_text):
-                        break  # Never borrow a date from a different card or page header.
             except PlaywrightError:
                 break
     return candidates[0] if len(candidates) == 1 else None
