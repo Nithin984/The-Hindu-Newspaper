@@ -10,6 +10,10 @@ The daily GitHub Actions workflow runs every day at 8:00 AM India Standard Time 
 - GitHub Actions schedules can be delayed. The workflow is serialized, and the state is persisted on the main branch. A network interruption after Telegram accepts a file, or a failure to commit delivery state after acceptance, can still cause a duplicate on retry.
 - Only the date, sent flag, and non-sensitive status are stored in the repository. The PDF is temporary and is not committed. The browser stops on site verification errors rather than bypassing them.
 
+## Navigation resilience
+
+The browser searches for visible, enabled links and buttons by their accessible labels rather than fixed positions or CSS classes. It rechecks controls after recognized advertisements or promotional overlays are dismissed through their normal close controls. It validates the edition date, refuses ambiguous controls, and stops safely if the site changes beyond the supported labels or encounters an access/verification screen. The offline browser regression fixture, `python3 tests/test_navigation_resilience.py`, uses a synthetic PDF and a mocked Telegram send.
+
 ## Setup
 
 The existing repository Actions secrets `TELEGRAM_BOT_TOKEN` (or the legacy spelling `TELEGRAM_BOT_TOCKEN`) and `TELEGRAM_CHAT_ID` are used. No secrets belong in the public source code.
