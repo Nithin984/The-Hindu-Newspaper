@@ -1,5 +1,5 @@
 {
   "date": "2026-12-27",
-  "sent": false,
-  "last_notice": "attempt_failed"
+  "sent": true,
+  "last_notice": "sent"
 }
