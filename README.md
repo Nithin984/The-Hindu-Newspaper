@@ -1,6 +1,6 @@
 # The Hindu newspaper → Telegram
 
-**Project documentation:** [Technical and Operations Manual (v1.1)](docs/AUTOMATION.md) — architecture, schedule, configuration, recovery, test evidence and limitations.
+**Project documentation:** [Technical and Operations Manual (v1.2)](docs/AUTOMATION.md) — architecture, schedule, configuration, recovery, test evidence and limitations.
 
 The daily GitHub Actions workflow is scheduled at 7:30 AM India Standard Time (02:00 UTC), then 8:00 AM IST (02:30 UTC) and 8:30 AM IST (03:00 UTC) for conditional retries. It uses the same visible browser navigation and Telegram upload flow that was successfully tested on 2026-12-26.
 
@@ -14,7 +14,7 @@ The daily GitHub Actions workflow is scheduled at 7:30 AM India Standard Time (0
 
 ## Navigation resilience
 
-The browser searches for visible, enabled links and buttons by their accessible labels rather than fixed positions or CSS classes. It rechecks controls after recognized advertisements or promotional overlays are dismissed through their normal close controls. It validates the edition date, refuses ambiguous controls, and stops safely if the site changes beyond the supported labels or encounters an access/verification screen. The offline browser regression fixture, `python3 tests/test_navigation_resilience.py`, uses a synthetic PDF and a mocked Telegram send.
+The browser searches for visible, enabled links and buttons by their accessible labels rather than fixed positions or CSS classes. It rechecks controls after recognized advertisements or promotional overlays are dismissed through their normal close controls. It validates the edition date, refuses ambiguous controls, and stops safely if the site changes beyond the supported labels or encounters an access/verification screen. The offline browser regression fixture, `python3 tests/test_navigation_resilience.py`, uses a synthetic PDF and a mocked Telegram send. The final download step observes normal browser download events across new tabs and retries the original visible control once if no download is detected. Run `python3 tests/test_download_resilience.py` for the additional offline cases.
 
 ## Setup
 

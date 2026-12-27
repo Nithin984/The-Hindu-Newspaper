@@ -5,7 +5,7 @@
 | Field | Value |
 | --- | --- |
 | Document ID | HN-AUTO-OPS-001 |
-| Revision | 1.1 |
+| Revision | 1.2 |
 | Date | 27 December 2026 (IST) |
 | Repository | [Nithin984/The-Hindu-Newspaper](https://github.com/Nithin984/The-Hindu-Newspaper) |
 | Production branch | `main` |
@@ -67,6 +67,7 @@ The diagram summarizes normal application execution; infrastructure errors may p
 | [`test_website.py`](../test_website.py) | Listing-only diagnostics, Telegram API utilities and shared configuration. |
 | [`delivery-state.json`](../delivery-state.json) | Date-specific non-sensitive delivery bookkeeping, tracked on main. |
 | [`tests/test_navigation_resilience.py`](../tests/test_navigation_resilience.py) | Offline browser regression fixture using synthetic PDF bytes and a mocked Telegram send. |
+| [`tests/test_download_resilience.py`](../tests/test_download_resilience.py) | Offline regression tests for normal/new-tab downloads, missed-click retry, invalid PDF rejection and bounded failure. |
 
 Production runs on Ubuntu-hosted GitHub Actions with Python and Playwright (`>=1.50,<2`), installing Chromium and its dependencies only when a delivery is needed. The built-in Telegram API method `sendDocument` is used over HTTPS.
 
@@ -78,7 +79,7 @@ Production runs on Ubuntu-hosted GitHub Actions with Python and Playwright (`>=1
 4. On the edition page, find the **Download Newspaper** control.
 5. Continue using the site's visible **Unlock via Quiz** control (or a recognized label variant).
 6. Wait for the countdown-controlled **Download PDF** control to become visible, with a bounded wait of up to 65 seconds.
-7. In authorized-delivery mode, click the visible download control and wait for the normal browser file-download event.
+7. In authorized-delivery mode, click the visible download control and wait for a normal browser file-download event, including one from a newly opened tab. If no event appears within 60 seconds, recheck the original trusted page, dismiss recognized overlays, and retry the same visible control once. Stop if the original page has changed, controls are ambiguous, or the bounded retry produces no file. Stage logs identify the navigation and download steps.
 8. Validate the completed file and upload it to the configured Telegram group. Only confirmed delivery is recorded as sent.
 
 Navigation checks the expected page path and allowed HTTPS host. It stops on detected security verification, access denial, or unexpected navigation rather than attempting a bypass.
@@ -189,7 +190,7 @@ The original end-to-end PDF delivery was manually tested on 26 December 2026, an
 | Live website navigation to Download PDF | Passed without downloading or sending the real PDF. |
 | Original Telegram delivery | Receipt confirmed by operator on 26 December 2026, before the resilience update. |
 
-The latest test deliberately did not perform another real PDF upload. These results establish the tested behavior at the time of verification; they do not guarantee future website availability, scheduled start time, Telegram delivery, or immunity to every redesign.
+[Download resilience regression run 52090600167](https://github.com/Nithin984/The-Hindu-Newspaper/actions/runs/52090600167) also passed both offline test suites (version 1.2). Earlier on 27 December, the catch-up delivery received Telegram confirmation at 08:56 IST; a later scheduled run skipped the already-delivered date. The latest regression test deliberately did not perform another real PDF upload. These results establish the tested behavior at the time of verification; they do not guarantee future website availability, scheduled start time, Telegram delivery, or immunity to every redesign.
 
 ### 8.2 Regression test procedure
 
@@ -199,6 +200,7 @@ Use a disposable development environment or test branch, not an unreviewed produ
 python3 -m pip install 'playwright>=1.50,<2'
 python3 -m playwright install --with-deps chromium
 python3 tests/test_navigation_resilience.py
+python3 tests/test_download_resilience.py
 ```
 
 The fixture intercepts test website requests locally and mocks the send callback. It does not use a real newspaper file or real Telegram credentials. For a separate live readiness check that sends neither a PDF nor a Telegram message, call the checker directly with delivery disabled:
@@ -230,3 +232,4 @@ Identify the last known-good implementation revision in Git history. Review the 
 | --- | --- | --- |
 | 1.0 | 27 December 2026 | Initial operations manual for the deployed scheduled delivery and tested navigation-resilience implementation. |
 | 1.1 | 27 December 2026 | Added a 07:30 IST primary trigger, retained 08:00 and 08:30 conditional retries, and clarified that later scheduled runs skip all delivery work after confirmed success. Effective 28 December 2026. |
+| 1.2 | 27 December 2026 | Improved browser download event handling and bounded same-control retries; added stage logs and offline download regression tests. |
