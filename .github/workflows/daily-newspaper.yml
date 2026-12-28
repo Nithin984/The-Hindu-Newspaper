@@ -1,10 +1,6 @@
 name: Daily newspaper PDF to Telegram
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '7 2 * * *'  # 07:37 IST primary
-    - cron: '37 2 * * *' # 08:07 IST retry
-    - cron: '7 3 * * *'  # 08:37 IST final retry
 permissions:
   contents: write
 concurrency:
