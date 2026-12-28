@@ -1,0 +1,52 @@
+name: Activate Telegram newspaper button
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/activate-telegram-button.yml']
+  workflow_dispatch:
+permissions:
+  id-token: write
+concurrency:
+  group: telegram-newspaper-activation
+  cancel-in-progress: false
+jobs:
+  activate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Register webhook and post group button
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.parse, urllib.request, urllib.error
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect)
+          try:
+              audience = "newspaper-telegram-bot-activation"
+              id_url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+              id_url += ("&" if "?" in id_url else "?") + urllib.parse.urlencode({"audience": audience})
+              req = urllib.request.Request(id_url, headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+              with opener.open(req, timeout=15) as r:
+                  token = json.load(r)["value"]
+              req = urllib.request.Request("https://newspaper-telegram-bot.vercel.app/api/activate",
+                  data=b"{}", headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"}, method="POST")
+              with opener.open(req, timeout=65) as r:
+                  result = json.load(r)
+              if not (result.get("ok") and result.get("webhook_registered") and result.get("button_posted")):
+                  raise RuntimeError("Activation was not confirmed.")
+              safe = {k:result.get(k) for k in ["webhook_registered","button_posted","button_pinned","delivery_decision"]}
+              print("Activation confirmed:", json.dumps(safe))
+          except urllib.error.HTTPError as e:
+              print("Activation returned HTTP", e.code)
+              try:
+                  error = json.load(e).get("error")
+                  if error in ["activation_not_authorized","existing_different_webhook","configuration","telegram_getWebhookInfo","telegram_getChat","telegram_setWebhook","telegram_sendMessage","github_request","invalid_state","invalid_runs","webhook_not_confirmed","activation_failed"]:
+                      print("Reason:", error)
+              except Exception:
+                  pass
+              raise SystemExit(1)
+          except Exception:
+              print("Activation could not be verified.")
+              raise SystemExit(1)
+          PY
