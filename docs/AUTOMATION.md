@@ -5,8 +5,8 @@
 | Field | Value |
 | --- | --- |
 | Document ID | HN-AUTO-OPS-001 |
-| Revision | 1.2 |
-| Date | 27 December 2026 (IST) |
+| Revision | 1.3 |
+| Date | 28 December 2026 (IST) |
 | Repository | [Nithin984/The-Hindu-Newspaper](https://github.com/Nithin984/The-Hindu-Newspaper) |
 | Production branch | `main` |
 | Navigation implementation baseline | [08bab10](https://github.com/Nithin984/The-Hindu-Newspaper/commit/08bab10db80a34a7d49e22ea3d0c8a2ab6d0a214) |
@@ -26,19 +26,19 @@ All dates and operating times use India Standard Time (Asia/Kolkata, UTC+05:30).
 
 | Event | IST | UTC / cron | Behavior |
 | --- | --- | --- | --- |
-| Primary delivery | 07:30 every day | `0 2 * * *` | Run if today's delivery is not recorded. |
-| First conditional retry | 08:00 every day | `30 2 * * *` | Recheck persisted state; skip if already sent, otherwise retry. |
-| Final conditional retry | 08:30 every day | `0 3 * * *` | Recheck persisted state; skip if already sent, otherwise retry. |
+| Primary delivery | 07:37 every day | `7 2 * * *` | Run if today's delivery is not recorded. |
+| First conditional retry | 08:07 every day | `37 2 * * *` | Recheck persisted state; skip if already sent, otherwise retry. |
+| Final conditional retry | 08:37 every day | `7 3 * * *` | Recheck persisted state; skip if already sent, otherwise retry. |
 | After unsuccessful final retry | After the retry finishes | Not a separate cron | Attempt one failure-status message to the group; no further automatic attempt. |
 | Manual execution | Operator initiated | `workflow_dispatch` | Use the daily workflow and its same-date duplicate guard. |
 
-Each scheduled trigger is independent; it does not depend on an earlier workflow marking a particular failure reason. GitHub can still create a run at each scheduled time; after confirmed delivery, the subsequent run checks state and skips browser installation, downloading, sending and state updates. A missing current edition, site error, browser failure, download failure, invalid file, Telegram error or other unconfirmed result leaves the delivery eligible for retry. GitHub Actions may delay scheduled starts; 07:30, 08:00 and 08:30 are nominal trigger times, not guaranteed receipt times. Production runs are serialized with the `daily-newspaper-delivery` concurrency group and are not intentionally canceled by the next run. The production job has a 12-minute timeout.
+Each scheduled trigger is independent; it does not depend on an earlier workflow marking a particular failure reason. After confirmed delivery, each later run checks state and skips browser installation, downloading, sending and state updates. A missing current edition, site error, browser failure, download failure, invalid file, Telegram error or other unconfirmed result leaves the delivery eligible for retry. GitHub documents that scheduled workflows can be delayed or dropped during high load, especially near the start of an hour. These triggers are staggered to off-hour minutes to reduce that risk, but they do not guarantee that GitHub will queue a run. The displayed times are nominal trigger times, not guaranteed receipt times. Production runs are serialized with the `daily-newspaper-delivery` concurrency group and are not intentionally canceled by the next run. The production job has a 12-minute timeout.
 
 ## 3. Architecture and processing flow
 
 ```mermaid
 flowchart TD
-    A["GitHub Actions trigger: 07:30 / 08:00 / 08:30 / manual"] --> B["Read daily delivery state (IST)"]
+    A["GitHub Actions trigger: 07:37 / 08:07 / 08:37 / manual"] --> B["Read daily delivery state (IST)"]
     B --> C{"Today's PDF already confirmed?"}
     C -- Yes --> D["Skip download and Telegram upload"]
     C -- No --> E["Launch headless Chromium using Playwright"]
@@ -49,7 +49,7 @@ flowchart TD
     H --> I{"Telegram confirms sendDocument?"}
     I -- No --> K
     I -- Yes --> J["Record sent=true; persist to main"]
-    K --> L{"08:30 scheduled attempt?"}
+    K --> L{"08:37 scheduled attempt?"}
     L -- No --> M["Wait for next scheduled retry"]
     L -- Yes --> N["Attempt final failure notice"]
 ```
@@ -148,7 +148,7 @@ Do not casually edit or reset state to force a resend. Confirm the actual group 
 1. Open the [Actions dashboard](https://github.com/Nithin984/The-Hindu-Newspaper/actions).
 2. Select **Daily newspaper PDF to Telegram** and inspect the latest scheduled run.
 3. A successful delivery should show `Telegram confirmed PDF delivery.` and a corresponding PDF in the group. A subsequent skip is also a successful no-op and does not indicate a new PDF.
-4. If the 07:30 attempt fails, the 08:00 check will retry if delivery is still unconfirmed. The 08:30 check is the final retry. If all three attempts fail, review the run logs and any failure message.
+4. If the 07:37 attempt fails, the 08:07 check will retry if delivery is still unconfirmed. The 08:37 check is the final retry. If all three attempts fail, review the run logs and any failure message.
 
 ### 7.2 Manual actions
 
@@ -158,7 +158,7 @@ Do not casually edit or reset state to force a resend. Confirm the actual group 
 | **IndiaGS navigation and PDF delivery test** | Diagnose the browser flow | Leave the authorization input false to navigate and report readiness without downloading a PDF. It may send a Telegram status message. Selecting true can send a PDF and does not apply the production duplicate guard. |
 | **Manual website and Telegram test** | Diagnose availability and bot permissions | Checks the listing and sends a Telegram status message; does not download a newspaper. |
 
-For recovery after 08:30, first establish whether the PDF was actually accepted by Telegram. Fix any confirmed configuration, availability, or navigation problem and use the daily workflow for a manual retry if delivery remains unconfirmed. Do not run the separate authorized diagnostic to force a duplicate without an explicit decision.
+For recovery after 08:37, first establish whether the PDF was actually accepted by Telegram. Fix any confirmed configuration, availability, or navigation problem and use the daily workflow for a manual retry if delivery remains unconfirmed. Do not run the separate authorized diagnostic to force a duplicate without an explicit decision.
 
 ### 7.3 Troubleshooting matrix
 
@@ -172,7 +172,7 @@ For recovery after 08:30, first establish whether the PDF was actually accepted 
 | Telegram HTTP error or unverified acceptance | Verify token and group permissions, network and actual Telegram group history before attempting delivery again. Never reveal the token. |
 | Workflow fails installing browser or during setup | Inspect Actions logs. The separately scheduled second trigger remains eligible if today's state is not sent. If needed, repair the runner/dependency issue and manually retry. |
 | State persistence fails | Check repository write permissions, branch protection and concurrent changes. Reconcile delivered documents before repairing state or rerunning. |
-| No scheduled run appears | Confirm workflow is active, Actions is enabled, and the branch/schedule remain configured. Scheduled starts may be delayed. Inspect Actions and use a controlled manual run only if needed. |
+| No scheduled run appears | Confirm workflow is active, Actions is enabled, and the branch/schedule remain configured. GitHub may delay or drop scheduled events during high load. Inspect Actions and use a controlled manual run only if needed. |
 
 ## 8. Verification and maintenance
 
@@ -233,3 +233,4 @@ Identify the last known-good implementation revision in Git history. Review the 
 | 1.0 | 27 December 2026 | Initial operations manual for the deployed scheduled delivery and tested navigation-resilience implementation. |
 | 1.1 | 27 December 2026 | Added a 07:30 IST primary trigger, retained 08:00 and 08:30 conditional retries, and clarified that later scheduled runs skip all delivery work after confirmed success. Effective 28 December 2026. |
 | 1.2 | 27 December 2026 | Improved browser download event handling and bounded same-control retries; added stage logs and offline download regression tests. |
+| 1.3 | 28 December 2026 | Staggered cron triggers away from the top of the hour to reduce exposure to GitHub schedule congestion. |

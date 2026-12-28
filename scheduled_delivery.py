@@ -35,14 +35,14 @@ def main():
     # Every non-delivery is a failure, even when the site simply lacks today's PDF.
     print(f"No confirmed delivery: {result}")
     schedule = os.environ.get("SCHEDULE_CRON", "") if os.environ.get("GITHUB_EVENT_NAME") == "schedule" else ""
-    if schedule == "0 2 * * *":
-        attempt = "7:30 AM IST primary attempt"
-        next_action = "Next scheduled retry: 8:00 AM IST if delivery remains unconfirmed."
-    elif schedule == "30 2 * * *":
-        attempt = "8:00 AM IST retry"
-        next_action = "Next scheduled retry: 8:30 AM IST if delivery remains unconfirmed."
-    elif schedule == "0 3 * * *":
-        attempt = "8:30 AM IST final retry"
+    if schedule == "7 2 * * *":
+        attempt = "7:37 AM IST primary attempt"
+        next_action = "Next scheduled retry: 8:07 AM IST if delivery remains unconfirmed."
+    elif schedule == "37 2 * * *":
+        attempt = "8:07 AM IST retry"
+        next_action = "Next scheduled retry: 8:37 AM IST if delivery remains unconfirmed."
+    elif schedule == "7 3 * * *":
+        attempt = "8:37 AM IST final retry"
         next_action = "No further automatic attempts today. Check the workflow or retry manually."
     else:
         attempt = "Manual delivery attempt"
@@ -65,7 +65,7 @@ def main():
         print(f"Could not send failure status: {exc}")
     else:
         print("Telegram confirmed failure notification.")
-        if schedule == "0 3 * * *":
+        if schedule == "7 3 * * *":
             state["last_notice"] = "retry_failed"
     save_state(state)
     return 1
